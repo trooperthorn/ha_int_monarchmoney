@@ -14,6 +14,7 @@ from ..const import (
     CONF_ENABLE_AGGREGATED_HOLDINGS,
     CONF_ENABLE_BUDGETS,
     CONF_ENABLE_CREDIT_SCORE,
+    CONF_ENABLE_GOALS,
     CONF_ENABLE_HOLDINGS,
     DOMAIN,
 )
@@ -31,6 +32,7 @@ from .category import MonarchMoneyCategorySensor
 from .constants import ATTR_OTHER, SENSOR_TYPES_GROUP
 from .credit_score import MonarchCreditScoreSensor
 from .expense import MonarchMoneyExpenseSensor
+from .goal import MonarchGoalSensor
 from .holding import MonarchHoldingSensor
 from .income import MonarchMoneyIncomeSensor
 from .net_worth import MonarchMoneyNetWorthSensor
@@ -198,3 +200,22 @@ async def async_setup_entry(
         config_entry.async_on_unload(
             coordinator.async_add_listener(_add_new_budget_lines)
         )
+
+    # Savings goal sensors. A goal created later in Monarch gets its sensor
+    # on the next refresh.
+    if options.get(CONF_ENABLE_GOALS, False):
+        known_goals: set[str] = set()
+
+        @callback
+        def _add_new_goals() -> None:
+            if not coordinator.data or not coordinator.data.goals:
+                return
+            new = [g for g in coordinator.data.goals if g.id not in known_goals]
+            if new:
+                known_goals.update(g.id for g in new)
+                async_add_entities(
+                    MonarchGoalSensor(coordinator, goal, unique_id) for goal in new
+                )
+
+        _add_new_goals()
+        config_entry.async_on_unload(coordinator.async_add_listener(_add_new_goals))

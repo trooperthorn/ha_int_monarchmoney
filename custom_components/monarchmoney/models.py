@@ -545,6 +545,56 @@ class BudgetData:
 # Top-level data container (mutable — built incrementally by coordinator)
 # ---------------------------------------------------------------------------
 
+def _optional_float(value: Any) -> float | None:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+@dataclass
+class SavingsGoal:
+    """One Monarch savings goal that is not archived."""
+
+    id: str
+    name: str
+    status: str | None = None
+    balance: float | None = None
+    target_amount: float | None = None
+    target_date: str | None = None
+    planned_monthly_contribution: float | None = None
+    forecasted_completion_date: str | None = None
+    months_until_completion: int | None = None
+
+    @property
+    def progress_percent(self) -> float | None:
+        """Balance as a share of the target, or None without a target."""
+        if self.balance is None or not self.target_amount:
+            return None
+        return round(self.balance / self.target_amount * 100, 1)
+
+    @classmethod
+    def from_api(cls, data: dict[str, Any]) -> SavingsGoal | None:
+        """Parse one savingsGoals item; archived or unidentified goals give None."""
+        goal_id = data.get("id")
+        if goal_id is None or data.get("archivedAt") or data.get("status") == "archived":
+            return None
+        months = data.get("estimatedMonthsUntilCompletion")
+        return cls(
+            id=str(goal_id),
+            name=data.get("name") or "Goal",
+            status=data.get("status"),
+            balance=_optional_float(data.get("currentBalance")),
+            target_amount=_optional_float(data.get("targetAmount")),
+            target_date=data.get("targetDate"),
+            planned_monthly_contribution=_optional_float(
+                data.get("plannedMonthlyContribution")
+            ),
+            forecasted_completion_date=data.get("forecastedCompletionDate"),
+            months_until_completion=months if isinstance(months, int) else None,
+        )
+
+
 @dataclass
 class MonarchData:
     """Aggregated data fetched by the update coordinator.
@@ -560,3 +610,5 @@ class MonarchData:
     holdings: list[AccountHoldings] = field(default_factory=list)
     recurring: list[RecurringTransaction] = field(default_factory=list)
     budgets: BudgetData | None = None
+    # None until a savings goals call has succeeded.
+    goals: list[SavingsGoal] | None = None

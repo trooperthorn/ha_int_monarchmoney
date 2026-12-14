@@ -15,6 +15,7 @@ from .const import (
     CONF_ENABLE_AGGREGATED_HOLDINGS,
     CONF_ENABLE_BUDGETS,
     CONF_ENABLE_CREDIT_SCORE,
+    CONF_ENABLE_GOALS,
     CONF_ENABLE_HOLDINGS,
     CONF_ENABLE_RECURRING,
     CONF_TOKEN,
@@ -23,6 +24,7 @@ from .const import (
 )
 from .sensor.account import ACCOUNT_UNIQUE_ID_PART
 from .sensor.budget import BUDGET_UNIQUE_ID_PART
+from .sensor.goal import GOAL_UNIQUE_ID_PART
 from .update_coordinator import MonarchConfigEntry, MonarchCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -129,6 +131,14 @@ def _cleanup_disabled_entities(
             entry.domain == "sensor"
             and not options.get(CONF_ENABLE_BUDGETS, False)
             and entry.unique_id.startswith(f"{prefix}{BUDGET_UNIQUE_ID_PART}")
+        ):
+            should_remove = True
+
+        # Savings goal sensors
+        elif (
+            entry.domain == "sensor"
+            and not options.get(CONF_ENABLE_GOALS, False)
+            and entry.unique_id.startswith(f"{prefix}{GOAL_UNIQUE_ID_PART}")
         ):
             should_remove = True
 

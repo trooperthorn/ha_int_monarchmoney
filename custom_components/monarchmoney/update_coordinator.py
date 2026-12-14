@@ -7,6 +7,7 @@ from datetime import date, timedelta
 from typing import Any
 
 from aiohttp import ClientError
+from gql import gql
 from gql.transport.exceptions import (
     TransportConnectionFailed,
     TransportError,
@@ -29,6 +30,7 @@ from .const import (
     CONF_ENABLE_AGGREGATED_HOLDINGS,
     CONF_ENABLE_BUDGETS,
     CONF_ENABLE_CREDIT_SCORE,
+    CONF_ENABLE_GOALS,
     CONF_ENABLE_HOLDINGS,
     CONF_ENABLE_RECURRING,
     CONF_TOKEN,
@@ -44,6 +46,7 @@ from .models import (
     CreditHistory,
     MonarchData,
     RecurringTransaction,
+    SavingsGoal,
     TransactionCategory,
 )
 
@@ -57,6 +60,30 @@ type MonarchConfigEntry = ConfigEntry[MonarchCoordinator]
 # HTTP statuses from the GraphQL endpoint that mean the token is no longer
 # accepted. The only fix is a new login, which needs the user.
 _AUTH_STATUS_CODES = frozenset({401, 403})
+
+
+# The library gained get_savings_goals in 1.7.0, which cannot be installed
+# beside Home Assistant 2026.12 (graphql-core constraint). This is that query
+# cut down to the fields the sensors use, sent through the library's client.
+SAVINGS_GOALS_OPERATION = "Common_SavingsGoals"
+SAVINGS_GOALS_QUERY = gql(
+    """
+    query Common_SavingsGoals {
+      savingsGoals {
+        id
+        name
+        status
+        archivedAt
+        currentBalance
+        targetAmount
+        targetDate
+        plannedMonthlyContribution
+        forecastedCompletionDate
+        estimatedMonthsUntilCompletion
+      }
+    }
+    """
+)
 
 
 class MonarchCoordinator(DataUpdateCoordinator[MonarchData]):
@@ -148,6 +175,12 @@ class MonarchCoordinator(DataUpdateCoordinator[MonarchData]):
                 use_v2_goals=False,
             )
 
+        if options.get(CONF_ENABLE_GOALS, False):
+            optional_tasks["goals"] = self._api.gql_call(
+                operation=SAVINGS_GOALS_OPERATION,
+                graphql_query=SAVINGS_GOALS_QUERY,
+            )
+
         if optional_tasks:
             keys = list(optional_tasks.keys())
             results = await asyncio.gather(
@@ -158,6 +191,12 @@ class MonarchCoordinator(DataUpdateCoordinator[MonarchData]):
                     _LOGGER.error("Failed to fetch %s: %s", key, type(result).__name__)
                 elif key == "credit_history":
                     data.credit_history = CreditHistory.from_api(result)
+                elif key == "goals":
+                    data.goals = [
+                        goal
+                        for item in result.get("savingsGoals") or []
+                        if (goal := SavingsGoal.from_api(item)) is not None
+                    ]
                 elif key == "budgets":
                     data.budgets = BudgetData.from_api(
                         result, budget_month.isoformat()

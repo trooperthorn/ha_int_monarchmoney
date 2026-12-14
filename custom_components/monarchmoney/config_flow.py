@@ -38,6 +38,7 @@ from .const import (
     CONF_ENABLE_AGGREGATED_HOLDINGS,
     CONF_ENABLE_BUDGETS,
     CONF_ENABLE_CREDIT_SCORE,
+    CONF_ENABLE_GOALS,
     CONF_ENABLE_HOLDINGS,
     CONF_ENABLE_RECURRING,
     CONF_MFA_CODE,
@@ -117,6 +118,7 @@ def _build_options_schema(
     enable_aggregated_holdings: bool = False,
     enable_recurring: bool = False,
     enable_budgets: bool = False,
+    enable_goals: bool = False,
 ) -> vol.Schema:
     """Build options schema with current values as defaults."""
     return vol.Schema(
@@ -145,6 +147,7 @@ def _build_options_schema(
             vol.Optional(
                 CONF_ENABLE_BUDGETS, default=enable_budgets
             ): bool,
+            vol.Optional(CONF_ENABLE_GOALS, default=enable_goals): bool,
         }
     )
 
@@ -319,5 +322,6 @@ class MonarchOptionsFlowHandler(OptionsFlowWithReload):
                 enable_aggregated_holdings=opts.get(CONF_ENABLE_AGGREGATED_HOLDINGS, False),
                 enable_recurring=opts.get(CONF_ENABLE_RECURRING, False),
                 enable_budgets=opts.get(CONF_ENABLE_BUDGETS, False),
+                enable_goals=opts.get(CONF_ENABLE_GOALS, False),
             ),
         )
