@@ -47,7 +47,8 @@
           "enable_holdings": "Enable Investment Holdings (per account)",
           "enable_aggregated_holdings": "Enable Aggregated Investment Holdings",
           "enable_recurring": "Enable Recurring Transactions Calendar",
-          "enable_budgets": "Enable Budgets"
+          "enable_budgets": "Enable Budgets",
+          "enable_goals": "Enable Savings Goals"
         },
         "data_description": {
           "enable_accounts": "Create a balance sensor per account, plus a problem sensor per institution login that turns on when Monarch needs you to reconnect it.",
@@ -55,7 +56,8 @@
           "enable_holdings": "Create a sensor per investment holding in each brokerage account. Adds one API call per brokerage account per poll.",
           "enable_aggregated_holdings": "Create one sensor per unique security (e.g. VTI) with totals aggregated across all brokerage accounts. Requires the same API calls as per-account holdings.",
           "enable_recurring": "Show upcoming recurring transactions in a calendar entity.",
-          "enable_budgets": "Create sensors for this month's budget: planned, actual and remaining expenses, actual income, and the remaining amount for each budgeted category. Adds one API call per poll."
+          "enable_budgets": "Create sensors for this month's budget: planned, actual and remaining expenses, actual income, and the remaining amount for each budgeted category. Adds one API call per poll.",
+          "enable_goals": "Create a sensor per savings goal with its current balance, target and progress. Archived goals are left out. Adds one API call per poll."
         }
       }
     }
