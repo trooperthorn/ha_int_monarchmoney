@@ -2,44 +2,37 @@
   "config": {
     "abort": {
       "already_configured": "Account already configured",
-      "reauth_successful": "Reauthentication was successful!"
+      "reauth_successful": "Reauthentication was successful!",
+      "wrong_account": "Those credentials belong to a different Monarch account than this entry."
     },
     "error": {
       "cannot_connect": "Cannot connect",
+      "captcha_required": "Monarch is asking for a CAPTCHA, which this integration cannot answer. Log in to Monarch in a browser from this network, then try again later.",
       "invalid_auth": "Invalid login",
+      "invalid_mfa_code": "That code was not accepted. Enter the current code from your authenticator app.",
       "rate_limited": "Too many requests. Please wait a few minutes and try again.",
       "unknown": "Unknown error occurred"
     },
     "step": {
-      "reauth_confirm": {
-        "data": {
-          "email": "Email",
-          "password": "Password",
-          "mfa_secret": "MFA Secret Key (Optional)"
-        },
-        "description": "Authentication tokens became invalid, login to recreate them. Optionally provide your MFA secret key to avoid future manual MFA prompts."
-      },
       "user": {
         "data": {
           "email": "Email",
-          "password": "Password",
-          "mfa_secret": "MFA Secret Key (Optional)"
+          "password": "Password"
         },
-        "description": "Enter your Monarch Money credentials. Optionally provide your MFA secret key for automatic authentication (found in Settings -> Security -> Enable MFA -> copy the 'Two-factor text code')."
+        "description": "Enter your Monarch Money credentials. They are used once to obtain a session token and are not stored."
       },
       "mfa": {
         "data": {
           "mfa_code": "MFA Code"
         },
-        "description": "Enter the multi-factor authentication code from your authenticator app."
+        "description": "Enter the multi-factor authentication code from your authenticator app. The code is used once and is not stored."
       },
-      "mfa_setup": {
+      "reauth_confirm": {
         "data": {
           "email": "Email",
-          "password": "Password",
-          "mfa_secret": "MFA Secret Key (Optional)"
+          "password": "Password"
         },
-        "description": "Set up Monarch Money with optional MFA secret key for automatic authentication. The MFA secret key can be found when setting up MFA in Monarch Money (Settings -> Security -> Enable MFA)."
+        "description": "Monarch no longer accepts the stored session token. Log in again to get a new one. Your password is not stored."
       }
     }
   },

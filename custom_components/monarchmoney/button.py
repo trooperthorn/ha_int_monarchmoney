@@ -5,25 +5,24 @@ from __future__ import annotations
 import logging
 
 from homeassistant.components.button import ButtonEntity
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN
 from .entity import MonarchEntity
-from .update_coordinator import MonarchCoordinator
+from .update_coordinator import MonarchConfigEntry, MonarchCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    config_entry: ConfigEntry,
+    config_entry: MonarchConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up Monarch Money buttons from a config entry."""
-    coordinator: MonarchCoordinator = hass.data[DOMAIN][config_entry.entry_id]
+    coordinator = config_entry.runtime_data
     unique_id = config_entry.unique_id
     async_add_entities(
         [MonarchRefreshButton(coordinator, unique_id)], True

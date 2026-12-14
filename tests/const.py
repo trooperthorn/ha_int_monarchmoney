@@ -8,6 +8,7 @@ from __future__ import annotations
 MOCK_EMAIL = "test@example.com"
 MOCK_PASSWORD = "test-password-123"
 MOCK_TOKEN = "mock-jwt-token-abc123"
+MOCK_ACCOUNT_ID = "sub_1"
 MOCK_MFA_CODE = "123456"
 MOCK_MFA_SECRET = "JBSWY3DPEHPK3PXP"
 

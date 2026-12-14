@@ -16,7 +16,7 @@ Track all your Monarch Money financial data - account balances, net worth, cash 
 - **Investment Holdings sensors** *(optional)* - individual securities with price, quantity, cost basis, and gain/loss
 - **Recurring Transactions calendar** *(optional)* - upcoming bills and subscriptions as calendar events
 - **Refresh button** - manually trigger a data refresh
-- **MFA support** - manual code entry or automatic TOTP via secret key
+- **MFA support** - one-time code entry at setup; only a session token is stored, never the password or a TOTP secret
 
 ## Installation
 
@@ -35,7 +35,7 @@ Track all your Monarch Money financial data - account balances, net worth, cash 
 
 1. Go to **Settings > Devices & Services > Add Integration**.
 2. Search for **Monarch** and follow the prompts.
-3. Log in with your Monarch Money email and password. If MFA is enabled, you'll be prompted for your code (or provide your TOTP secret for automatic MFA).
+3. Log in with your Monarch Money email and password. If MFA is enabled, you'll be prompted for your code. The integration keeps only the session token Monarch returns; when Monarch stops accepting it, Home Assistant asks you to log in again.
 
 ## Configuration
 
