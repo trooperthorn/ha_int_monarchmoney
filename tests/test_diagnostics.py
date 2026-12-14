@@ -122,7 +122,18 @@ async def test_diagnostics_contain_no_account_data(
     entry = await _setup(hass, mock_monarch_api)
 
     result = await async_get_config_entry_diagnostics(hass, entry)
-    dump = json.dumps(result)
+    # The entry ID and the two timestamps are generated per run. Their digits
+    # can spell a short fixture value such as a credit score by chance, so
+    # they are left out of the text that is scanned.
+    scanned = {
+        **result,
+        "entry": {
+            key: value
+            for key, value in result["entry"].items()
+            if key not in {"entry_id", "created_at", "modified_at"}
+        },
+    }
+    dump = json.dumps(scanned)
 
     leaked = sorted(secret for secret in SECRETS if secret in dump)
     assert leaked == []
