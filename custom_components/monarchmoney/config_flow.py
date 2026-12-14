@@ -34,6 +34,7 @@ from monarchmoney import (
 )
 
 from .const import (
+    CONF_ENABLE_ACCOUNTS,
     CONF_ENABLE_AGGREGATED_HOLDINGS,
     CONF_ENABLE_CREDIT_SCORE,
     CONF_ENABLE_HOLDINGS,
@@ -109,6 +110,7 @@ TIMEOUT_SELECTOR = SelectSelector(
 def _build_options_schema(
     scan_interval: int = DEFAULT_SCAN_INTERVAL,
     timeout: int = DEFAULT_TIMEOUT,
+    enable_accounts: bool = True,
     enable_credit_score: bool = False,
     enable_holdings: bool = False,
     enable_aggregated_holdings: bool = False,
@@ -123,6 +125,9 @@ def _build_options_schema(
             vol.Required(
                 CONF_TIMEOUT, default=str(timeout)
             ): TIMEOUT_SELECTOR,
+            vol.Optional(
+                CONF_ENABLE_ACCOUNTS, default=enable_accounts
+            ): bool,
             vol.Optional(
                 CONF_ENABLE_CREDIT_SCORE, default=enable_credit_score
             ): bool,
@@ -303,6 +308,7 @@ class MonarchOptionsFlowHandler(OptionsFlowWithReload):
             data_schema=_build_options_schema(
                 scan_interval=int(opts.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)),
                 timeout=int(opts.get(CONF_TIMEOUT, DEFAULT_TIMEOUT)),
+                enable_accounts=opts.get(CONF_ENABLE_ACCOUNTS, True),
                 enable_credit_score=opts.get(CONF_ENABLE_CREDIT_SCORE, False),
                 enable_holdings=opts.get(CONF_ENABLE_HOLDINGS, False),
                 enable_aggregated_holdings=opts.get(CONF_ENABLE_AGGREGATED_HOLDINGS, False),

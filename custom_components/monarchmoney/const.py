@@ -5,6 +5,7 @@ from homeassistant.const import Platform
 DOMAIN = "monarchmoney"
 
 PLATFORMS: list[Platform] = [
+    Platform.BINARY_SENSOR,
     Platform.SENSOR,
     Platform.BUTTON,
     Platform.CALENDAR,
@@ -16,6 +17,7 @@ CONF_TIMEOUT = "timeout"
 CONF_TOKEN = "token"
 CONF_MFA_CODE = "mfa_code"
 CONF_ENABLE_RECURRING = "enable_recurring"
+CONF_ENABLE_ACCOUNTS = "enable_accounts"
 CONF_ENABLE_CREDIT_SCORE = "enable_credit_score"
 CONF_ENABLE_HOLDINGS = "enable_holdings"
 CONF_ENABLE_AGGREGATED_HOLDINGS = "enable_aggregated_holdings"

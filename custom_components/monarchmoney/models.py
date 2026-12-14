@@ -53,12 +53,29 @@ class Account:
     include_in_net_worth: bool
     is_hidden: bool
     is_asset: bool
+    subtype: str = ""
+    is_manual: bool = False
+    deactivated_at: str | None = None
+    # The credential is the login Monarch holds for one institution; several
+    # accounts can share it. Manual accounts have none.
+    credential_id: str = ""
+    update_required: bool = False
+    disconnected_at: str | None = None
+    # Liability details. Monarch returns null for accounts they do not apply to.
+    credit_limit: float | None = None
+    apr: float | None = None
+    interest_rate: float | None = None
+    minimum_payment: float | None = None
 
     @classmethod
     def from_api(cls, data: dict[str, Any]) -> Account:
         type_data = data.get("type") or {}
+        subtype_data = data.get("subtype") or {}
         cred = data.get("credential") or {}
-        inst_data = cred.get("institution") or {}
+        inst_data = cred.get("institution") or data.get("institution") or {}
+        limit = data.get("limit")
+        if limit is None:
+            limit = data.get("dataProviderCreditLimit")
         return cls(
             id=data.get("id", ""),
             display_name=data.get("displayName", ""),
@@ -69,6 +86,16 @@ class Account:
             include_in_net_worth=data.get("includeInNetWorth", False),
             is_hidden=data.get("isHidden", False),
             is_asset=data.get("isAsset", True),
+            subtype=subtype_data.get("name") or "",
+            is_manual=bool(data.get("isManual", False)),
+            deactivated_at=data.get("deactivatedAt"),
+            credential_id=str(cred.get("id") or ""),
+            update_required=bool(cred.get("updateRequired", False)),
+            disconnected_at=cred.get("disconnectedFromDataProviderAt"),
+            credit_limit=limit,
+            apr=data.get("apr"),
+            interest_rate=data.get("interestRate"),
+            minimum_payment=data.get("minimumPayment"),
         )
 
 
