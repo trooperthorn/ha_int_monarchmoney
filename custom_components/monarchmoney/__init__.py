@@ -9,7 +9,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import entity_registry as er
 
+from .binary_sensor import CONNECTION_UNIQUE_ID_PART
 from .const import (
+    CONF_ENABLE_ACCOUNTS,
     CONF_ENABLE_AGGREGATED_HOLDINGS,
     CONF_ENABLE_CREDIT_SCORE,
     CONF_ENABLE_HOLDINGS,
@@ -18,6 +20,7 @@ from .const import (
     DOMAIN,
     PLATFORMS,
 )
+from .sensor.account import ACCOUNT_UNIQUE_ID_PART
 from .update_coordinator import MonarchConfigEntry, MonarchCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -103,6 +106,19 @@ def _cleanup_disabled_entities(
             entry.domain == "sensor"
             and not options.get(CONF_ENABLE_HOLDINGS, False)
             and entry.unique_id.startswith(f"{prefix}holding_acct_")
+        ):
+            should_remove = True
+
+        # Per-account sensors and the connection problem sensors
+        elif not options.get(CONF_ENABLE_ACCOUNTS, True) and (
+            (
+                entry.domain == "sensor"
+                and entry.unique_id.startswith(f"{prefix}{ACCOUNT_UNIQUE_ID_PART}")
+            )
+            or (
+                entry.domain == "binary_sensor"
+                and entry.unique_id.startswith(f"{prefix}{CONNECTION_UNIQUE_ID_PART}")
+            )
         ):
             should_remove = True
 

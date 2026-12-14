@@ -9,6 +9,8 @@ Track all your Monarch Money financial data - account balances, net worth, cash 
 ## Features
 
 - **Account sensors** - balances grouped by type (Cash, Credit Cards, Investments, Loans, Real Estate, Vehicles, Valuables, etc.)
+- **Per-account sensors** - one balance sensor per account, with credit limit, APR and minimum payment where Monarch has them
+- **Connection problem sensors** - one per institution login, on when Monarch needs you to reconnect it
 - **Net Worth sensor** - total net worth with assets/liabilities breakdown
 - **Cash Flow sensor** - monthly savings, income, and expenses with savings rate
 - **Income & Expense sensors** - totals with per-category breakdowns
@@ -45,6 +47,7 @@ After setup, go to the integration's **Options** to configure:
 |---|---|---|
 | Scan interval (minutes) | 60 (1hr) | How often to poll Monarch's API (60, 120, 240, 360, 720, 1440) |
 | Timeout (seconds) | 30 | API request timeout (10, 15, 30, 45, 60) |
+| Account sensors | On | Per-account balance sensors and per-institution connection problem sensors |
 | Credit score | Off | Enable credit score sensors |
 | Investment holdings | Off | Enable per-security holding sensors |
 | Aggregated holdings | Off | Enable aggregated investment holdings across accounts |

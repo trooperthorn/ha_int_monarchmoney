@@ -5,17 +5,19 @@ from __future__ import annotations
 import logging
 
 from homeassistant.components.sensor import SensorEntity
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from ..const import (
+    CONF_ENABLE_ACCOUNTS,
     CONF_ENABLE_AGGREGATED_HOLDINGS,
     CONF_ENABLE_CREDIT_SCORE,
     CONF_ENABLE_HOLDINGS,
     DOMAIN,
 )
 from ..update_coordinator import MonarchConfigEntry
+from .account import MonarchAccountSensor, account_is_listed
 from .aggregated_holding import MonarchAggregatedHoldingSensor
 from .cashflow import MonarchMoneyCashFlowSensor
 from .category import MonarchMoneyCategorySensor
@@ -135,3 +137,27 @@ async def async_setup_entry(
             )
 
     async_add_entities(sensors, True)
+
+    # Per-account sensors. Accounts linked in Monarch after setup get their
+    # sensor on the next refresh, without a reload.
+    if options.get(CONF_ENABLE_ACCOUNTS, True):
+        known_account_ids: set[str] = set()
+
+        @callback
+        def _add_new_accounts() -> None:
+            if not coordinator.data:
+                return
+            new = [
+                account
+                for account in coordinator.data.accounts
+                if account_is_listed(account) and account.id not in known_account_ids
+            ]
+            if new:
+                known_account_ids.update(account.id for account in new)
+                async_add_entities(
+                    MonarchAccountSensor(coordinator, account, unique_id)
+                    for account in new
+                )
+
+        _add_new_accounts()
+        config_entry.async_on_unload(coordinator.async_add_listener(_add_new_accounts))

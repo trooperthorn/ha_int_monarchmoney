@@ -31,6 +31,11 @@ def _data_shape(data: MonarchData) -> dict[str, Any]:
                 "is_hidden": account.is_hidden,
                 "include_in_net_worth": account.include_in_net_worth,
                 "has_institution": bool(account.institution.name),
+                "is_manual": account.is_manual,
+                "has_credential": bool(account.credential_id),
+                "update_required": account.update_required,
+                "is_disconnected": bool(account.disconnected_at),
+                "is_deactivated": bool(account.deactivated_at),
                 "has_balance": account.display_balance is not None,
                 "updated_at": account.updated_at,
             }
