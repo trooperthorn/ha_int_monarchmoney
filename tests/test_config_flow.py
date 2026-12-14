@@ -1,188 +1,259 @@
 """Tests for the Monarch Money config flow.
 
-Tests the config flow class attributes, MFA error detection logic,
-and MFA secret handling patterns used in the integration.
+The flow uses the password and MFA code once and stores only the session
+token, so every test that ends in an entry asserts the stored data exactly.
 """
 
 from __future__ import annotations
 
-from custom_components.monarchmoney.config_flow import MonarchConfigFlow
-from custom_components.monarchmoney.const import (
-    CONF_MFA_SECRET,
-    DOMAIN,
+from collections.abc import Generator
+from unittest.mock import AsyncMock, patch
+
+import pytest
+from aiohttp import ClientError
+from homeassistant.config_entries import SOURCE_USER
+from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
+from monarchmoney import (
+    CaptchaRequiredException,
+    LoginFailedException,
+    RequireMFAException,
 )
+from pytest_homeassistant.common import MockConfigEntry
+
+from custom_components.monarchmoney.config_flow import (
+    CREDENTIALS_SCHEMA,
+    MFA_SCHEMA,
+    MonarchConfigFlow,
+    _build_options_schema,
+)
+from custom_components.monarchmoney.const import CONF_MFA_CODE, CONF_TOKEN, DOMAIN
+
+from .const import MOCK_ACCOUNT_ID, MOCK_EMAIL, MOCK_PASSWORD, MOCK_TOKEN
+
+CREDENTIALS = {CONF_EMAIL: MOCK_EMAIL, CONF_PASSWORD: MOCK_PASSWORD}
 
 
-class TestConfigFlowVersion:
-    """Test config flow version attribute."""
-
-    def test_version_is_set(self) -> None:
-        """Test that VERSION is set on the config flow class."""
-        assert hasattr(MonarchConfigFlow, "VERSION")
-
-    def test_version_value(self) -> None:
-        """Test that VERSION is an integer."""
-        assert isinstance(MonarchConfigFlow.VERSION, int)
-        assert MonarchConfigFlow.VERSION == 2
+@pytest.fixture(autouse=True)
+def mock_setup_entry() -> Generator[AsyncMock]:
+    """Keep the flow tests from setting up the integration."""
+    with patch(
+        "custom_components.monarchmoney.async_setup_entry", return_value=True
+    ) as mock:
+        yield mock
 
 
-class TestMfaErrorDetection:
-    """Test the MFA error detection logic from _test_connection_and_set_token.
-
-    The config flow checks error messages for MFA-related keywords:
-    '401', 'unauthorized', 'mfa', 'multi-factor', 'authentication'.
-    These tests verify that pattern.
-    """
-
-    def test_401_unauthorized(self) -> None:
-        """Test that '401 unauthorized' is detected as MFA error."""
-        assert MonarchConfigFlow._is_mfa_error("401 unauthorized") is True
-
-    def test_timeout_not_mfa(self) -> None:
-        """Test that 'timeout' is NOT an MFA error."""
-        assert MonarchConfigFlow._is_mfa_error("timeout") is False
-
-    def test_mfa_required(self) -> None:
-        """Test that 'mfa required' is detected."""
-        assert MonarchConfigFlow._is_mfa_error("mfa required") is True
-
-    def test_multi_factor_required(self) -> None:
-        """Test that 'multi-factor' is detected."""
-        assert MonarchConfigFlow._is_mfa_error("multi-factor authentication required") is True
-
-    def test_authentication_failed(self) -> None:
-        """Test that 'authentication failed' is detected."""
-        assert MonarchConfigFlow._is_mfa_error("authentication failed") is True
-
-    def test_connection_refused(self) -> None:
-        """Test that 'connection refused' is NOT an MFA error."""
-        assert MonarchConfigFlow._is_mfa_error("connection refused") is False
-
-    def test_rate_limited(self) -> None:
-        """Test that '429 Too Many Requests' is NOT an MFA error."""
-        assert MonarchConfigFlow._is_mfa_error("429 too many requests") is False
-
-    def test_empty_string(self) -> None:
-        """Test that empty string is NOT an MFA error."""
-        assert MonarchConfigFlow._is_mfa_error("") is False
-
-    def test_unauthorized_alone(self) -> None:
-        """Test that 'unauthorized' alone is detected."""
-        assert MonarchConfigFlow._is_mfa_error("unauthorized") is True
-
-    def test_generic_server_error(self) -> None:
-        """Test that generic server error is NOT an MFA error."""
-        assert MonarchConfigFlow._is_mfa_error("internal server error") is False
+async def _submit_credentials(hass: HomeAssistant) -> dict:
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "user"
+    return await hass.config_entries.flow.async_configure(
+        result["flow_id"], CREDENTIALS
+    )
 
 
-class TestMfaSecretHandling:
-    """Test the MFA secret update patterns from _validate_and_create_entry.
+async def test_user_flow_stores_only_the_token(
+    hass: HomeAssistant, mock_monarch_api: AsyncMock
+) -> None:
+    """A login without MFA creates an entry holding the token and nothing else."""
+    result = await _submit_credentials(hass)
 
-    The config flow strips whitespace from MFA secrets and removes them
-    if empty. These tests verify that behavior.
-    """
-
-    @staticmethod
-    def _update_mfa_secret(user_input: dict, current: dict) -> dict:
-        """Replicate the MFA secret handling logic from config_flow.py.
-
-        This mirrors the pattern in _validate_and_create_entry where:
-        - If MFA secret is provided and non-empty, store stripped value
-        - If MFA secret is empty or missing, remove from config
-        """
-        result = dict(current)
-        if CONF_MFA_SECRET in user_input and user_input[CONF_MFA_SECRET].strip():
-            result[CONF_MFA_SECRET] = user_input[CONF_MFA_SECRET].strip()
-        else:
-            result.pop(CONF_MFA_SECRET, None)
-        return result
-
-    def test_empty_string_removes_secret(self) -> None:
-        """Test that empty string MFA secret removes the key."""
-        user_input = {CONF_MFA_SECRET: ""}
-        current = {CONF_MFA_SECRET: "old-secret", "email": "test@test.com"}
-        result = self._update_mfa_secret(user_input, current)
-        assert CONF_MFA_SECRET not in result
-        assert result["email"] == "test@test.com"
-
-    def test_whitespace_only_removes_secret(self) -> None:
-        """Test that whitespace-only MFA secret removes the key."""
-        user_input = {CONF_MFA_SECRET: "   "}
-        current = {CONF_MFA_SECRET: "old-secret"}
-        result = self._update_mfa_secret(user_input, current)
-        assert CONF_MFA_SECRET not in result
-
-    def test_valid_secret_stores_stripped(self) -> None:
-        """Test that valid MFA secret is stored after stripping."""
-        user_input = {CONF_MFA_SECRET: "  JBSWY3DPEHPK3PXP  "}
-        current = {}
-        result = self._update_mfa_secret(user_input, current)
-        assert result[CONF_MFA_SECRET] == "JBSWY3DPEHPK3PXP"
-
-    def test_valid_secret_no_whitespace(self) -> None:
-        """Test that clean MFA secret is stored as-is."""
-        user_input = {CONF_MFA_SECRET: "ABCDEF123456"}
-        current = {}
-        result = self._update_mfa_secret(user_input, current)
-        assert result[CONF_MFA_SECRET] == "ABCDEF123456"
-
-    def test_missing_secret_key_removes(self) -> None:
-        """Test that missing MFA secret key in input removes from current."""
-        user_input: dict = {}
-        current = {CONF_MFA_SECRET: "old-secret"}
-        # When CONF_MFA_SECRET not in user_input, we skip the strip check
-        # and fall to the else branch which pops the key
-        result = dict(current)
-        if CONF_MFA_SECRET in user_input and user_input[CONF_MFA_SECRET].strip():
-            result[CONF_MFA_SECRET] = user_input[CONF_MFA_SECRET].strip()
-        else:
-            result.pop(CONF_MFA_SECRET, None)
-        assert CONF_MFA_SECRET not in result
-
-    def test_replaces_existing_secret(self) -> None:
-        """Test that a new valid secret replaces the old one."""
-        user_input = {CONF_MFA_SECRET: "NEW_SECRET_KEY"}
-        current = {CONF_MFA_SECRET: "OLD_SECRET_KEY"}
-        result = self._update_mfa_secret(user_input, current)
-        assert result[CONF_MFA_SECRET] == "NEW_SECRET_KEY"
-
-    def test_no_existing_secret_no_input(self) -> None:
-        """Test no-op when there is no existing secret and no input."""
-        current = {"email": "test@test.com"}
-        result = dict(current)
-        result.pop(CONF_MFA_SECRET, None)  # Mirrors the else branch
-        assert CONF_MFA_SECRET not in result
-        assert result["email"] == "test@test.com"
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == MOCK_EMAIL
+    assert result["data"] == {CONF_TOKEN: MOCK_TOKEN}
+    assert result["result"].unique_id == MOCK_ACCOUNT_ID
+    assert result["result"].version == 3
+    mock_monarch_api.login.assert_awaited_once_with(
+        email=MOCK_EMAIL,
+        password=MOCK_PASSWORD,
+        use_saved_session=False,
+        save_session=False,
+    )
 
 
-class TestConfigFlowConstants:
-    """Test config flow related constants."""
+async def test_user_flow_with_mfa_code(
+    hass: HomeAssistant, mock_monarch_api: AsyncMock
+) -> None:
+    """An account with MFA asks for a code and still stores only the token."""
+    mock_monarch_api.login.side_effect = RequireMFAException("mfa")
 
-    def test_domain(self) -> None:
-        """Test that DOMAIN is 'monarchmoney'."""
-        assert DOMAIN == "monarchmoney"
+    result = await _submit_credentials(hass)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "mfa"
 
-    def test_mfa_secret_const(self) -> None:
-        """Test that CONF_MFA_SECRET is defined."""
-        assert CONF_MFA_SECRET == "mfa_secret"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_MFA_CODE: " 123456 "}
+    )
 
-    def test_credentials_schema_fields(self) -> None:
-        """Test that CREDENTIALS_SCHEMA has expected fields."""
-        from custom_components.monarchmoney.config_flow import CREDENTIALS_SCHEMA
-        schema_keys = [str(k) for k in CREDENTIALS_SCHEMA.schema]
-        assert "email" in schema_keys
-        assert "password" in schema_keys
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"] == {CONF_TOKEN: MOCK_TOKEN}
+    mock_monarch_api.multi_factor_authenticate.assert_awaited_once_with(
+        MOCK_EMAIL, MOCK_PASSWORD, "123456"
+    )
 
-    def test_mfa_schema_fields(self) -> None:
-        """Test that MFA_SCHEMA has mfa_code field."""
-        from custom_components.monarchmoney.config_flow import MFA_SCHEMA
-        schema_keys = [str(k) for k in MFA_SCHEMA.schema]
-        assert "mfa_code" in schema_keys
 
-    def test_options_schema_fields(self) -> None:
-        """Test that _build_options_schema produces expected fields."""
-        from custom_components.monarchmoney.config_flow import _build_options_schema
-        schema = _build_options_schema()
-        schema_keys = [str(k) for k in schema.schema]
-        assert "scan_interval" in schema_keys
-        assert "timeout" in schema_keys
+@pytest.mark.parametrize(
+    ("error", "key"),
+    [
+        (LoginFailedException("Invalid credentials"), "invalid_auth"),
+        # "authentication" and "401" in the text must not be read as MFA.
+        (LoginFailedException("401 authentication failed"), "invalid_auth"),
+        (LoginFailedException("HTTP Code 429: Too Many Requests"), "rate_limited"),
+        (CaptchaRequiredException("captcha"), "captcha_required"),
+        (ClientError("boom"), "cannot_connect"),
+        (TimeoutError(), "cannot_connect"),
+    ],
+)
+async def test_user_flow_errors_then_recovers(
+    hass: HomeAssistant, mock_monarch_api: AsyncMock, error: Exception, key: str
+) -> None:
+    """Each login failure shows its own error and the form can be resubmitted."""
+    mock_monarch_api.login.side_effect = error
+
+    result = await _submit_credentials(hass)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "user"
+    assert result["errors"] == {"base": key}
+
+    mock_monarch_api.login.side_effect = None
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], CREDENTIALS
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"] == {CONF_TOKEN: MOCK_TOKEN}
+
+
+@pytest.mark.parametrize(
+    "error", [RequireMFAException("mfa"), LoginFailedException("bad code")]
+)
+async def test_bad_mfa_code(
+    hass: HomeAssistant, mock_monarch_api: AsyncMock, error: Exception
+) -> None:
+    """A rejected MFA code keeps the user on the MFA form."""
+    mock_monarch_api.login.side_effect = RequireMFAException("mfa")
+    mock_monarch_api.multi_factor_authenticate.side_effect = error
+
+    result = await _submit_credentials(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_MFA_CODE: "000000"}
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "mfa"
+    assert result["errors"] == {"base": "invalid_mfa_code"}
+
+
+async def test_duplicate_account_aborts(
+    hass: HomeAssistant, mock_monarch_api: AsyncMock
+) -> None:
+    """The same Monarch account cannot be added twice."""
+    MockConfigEntry(
+        domain=DOMAIN, version=3, unique_id=MOCK_ACCOUNT_ID, data={CONF_TOKEN: "x"}
+    ).add_to_hass(hass)
+
+    result = await _submit_credentials(hass)
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+
+
+async def test_unique_id_falls_back_to_a_digest(
+    hass: HomeAssistant, mock_monarch_api: AsyncMock
+) -> None:
+    """Without a subscription ID the unique ID is a digest, never the email."""
+    mock_monarch_api.get_subscription_details.return_value = {}
+
+    result = await _submit_credentials(hass)
+
+    unique_id = result["result"].unique_id
+    assert len(unique_id) == 16
+    assert "@" not in unique_id
+
+
+async def _reauth(hass: HomeAssistant, entry: MockConfigEntry) -> dict:
+    entry.add_to_hass(hass)
+    result = await entry.start_reauth_flow(hass)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "reauth_confirm"
+    return await hass.config_entries.flow.async_configure(
+        result["flow_id"], CREDENTIALS
+    )
+
+
+async def test_reauth_replaces_the_token(
+    hass: HomeAssistant, mock_monarch_api: AsyncMock
+) -> None:
+    """Reauthentication swaps the token and stores nothing else."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        version=3,
+        title=MOCK_EMAIL,
+        unique_id=MOCK_ACCOUNT_ID,
+        data={CONF_TOKEN: "expired"},
+    )
+
+    result = await _reauth(hass, entry)
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reauth_successful"
+    assert entry.data == {CONF_TOKEN: MOCK_TOKEN}
+
+
+async def test_reauth_rejects_another_account(
+    hass: HomeAssistant, mock_monarch_api: AsyncMock
+) -> None:
+    """Credentials for a different Monarch account do not overwrite the entry."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        version=3,
+        unique_id="some_other_subscription",
+        data={CONF_TOKEN: "expired"},
+    )
+
+    result = await _reauth(hass, entry)
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "wrong_account"
+    assert entry.data == {CONF_TOKEN: "expired"}
+
+
+@pytest.mark.parametrize(
+    ("legacy_unique_id", "reason", "token"),
+    [
+        (MOCK_EMAIL.upper(), "reauth_successful", MOCK_TOKEN),
+        ("someone.else@example.com", "wrong_account", "expired"),
+    ],
+)
+async def test_reauth_of_a_migrated_entry_compares_the_email(
+    hass: HomeAssistant,
+    mock_monarch_api: AsyncMock,
+    legacy_unique_id: str,
+    reason: str,
+    token: str,
+) -> None:
+    """An entry from before version 3 keeps its email unique ID through reauth."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        version=3,
+        unique_id=legacy_unique_id,
+        data={CONF_TOKEN: "expired"},
+    )
+
+    result = await _reauth(hass, entry)
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == reason
+    assert entry.data == {CONF_TOKEN: token}
+    assert entry.unique_id == legacy_unique_id
+
+
+def test_schemas() -> None:
+    """The forms ask for what the flow needs and no stored secret."""
+    assert MonarchConfigFlow.VERSION == 3
+    assert {str(k) for k in CREDENTIALS_SCHEMA.schema} == {"email", "password"}
+    assert {str(k) for k in MFA_SCHEMA.schema} == {"mfa_code"}
+    option_keys = {str(k) for k in _build_options_schema().schema}
+    assert {"scan_interval", "timeout"} <= option_keys

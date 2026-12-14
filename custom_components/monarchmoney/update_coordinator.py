@@ -3,29 +3,32 @@
 import asyncio
 import calendar as cal_module
 import logging
-import time
 from datetime import date, timedelta
 from typing import Any
 
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import (
-    CONF_EMAIL,
-    CONF_PASSWORD,
-    CONF_SCAN_INTERVAL,
-    CONF_TIMEOUT,
+from aiohttp import ClientError
+from gql.transport.exceptions import (
+    TransportConnectionFailed,
+    TransportError,
+    TransportServerError,
 )
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_SCAN_INTERVAL, CONF_TIMEOUT
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.helpers.update_coordinator import (
+    DataUpdateCoordinator,
+    UpdateFailed,
+    UpdateFailedUnreachable,
+)
 
-from monarchmoney import MonarchMoney, RequireMFAException
+from monarchmoney import LoginFailedException, MonarchMoney, RequireMFAException
 
 from .const import (
     CONF_ENABLE_AGGREGATED_HOLDINGS,
     CONF_ENABLE_CREDIT_SCORE,
     CONF_ENABLE_HOLDINGS,
     CONF_ENABLE_RECURRING,
-    CONF_MFA_SECRET,
     CONF_TOKEN,
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_TIMEOUT,
@@ -40,25 +43,29 @@ from .models import (
     RecurringTransaction,
     TransactionCategory,
 )
-from .util import monarch_login
 
 _LOGGER = logging.getLogger(__name__)
 
+type MonarchConfigEntry = ConfigEntry[MonarchCoordinator]
+
+# HTTP statuses from the GraphQL endpoint that mean the token is no longer
+# accepted. The only fix is a new login, which needs the user.
+_AUTH_STATUS_CODES = frozenset({401, 403})
+
 
 class MonarchCoordinator(DataUpdateCoordinator[MonarchData]):
-    """Monarch Money data update coordinator."""
+    """Monarch Money data update coordinator.
 
-    def __init__(self, hass: HomeAssistant, config_entry: ConfigEntry) -> None:
+    The coordinator holds a session token and nothing that could mint a new
+    one. When Monarch rejects the token it raises ConfigEntryAuthFailed and
+    Home Assistant asks the user to log in again.
+    """
+
+    config_entry: MonarchConfigEntry
+
+    def __init__(self, hass: HomeAssistant, config_entry: MonarchConfigEntry) -> None:
         """Initialize the coordinator."""
-        # Initialize with stored token if available (no pickle file needed)
-        stored_token = config_entry.data.get(CONF_TOKEN)
-        self._api = MonarchMoney(token=stored_token) if stored_token else MonarchMoney()
-        self._auth_lock = (
-            asyncio.Lock()
-        )  # Prevent concurrent re-authentication attempts
-        self._last_auth_attempt: float = (
-            0  # Track last authentication attempt for rate limiting
-        )
+        self._api = MonarchMoney(token=config_entry.data[CONF_TOKEN])
 
         options = config_entry.options
         scan_interval: int = options.get(
@@ -78,89 +85,6 @@ class MonarchCoordinator(DataUpdateCoordinator[MonarchData]):
     def api(self) -> MonarchMoney:
         """Return the API client."""
         return self._api
-
-    async def _async_setup(self) -> None:
-        """Set up session on first refresh (called automatically)."""
-        _LOGGER.debug("Setting up coordinator session")
-
-        # Validate existing token from config entry
-        if self.config_entry.data.get(CONF_TOKEN):
-            if await self._validate_session():
-                _LOGGER.debug("Stored token is valid")
-                return
-            _LOGGER.debug("Stored token is invalid, will re-authenticate")
-
-        _LOGGER.debug("Attempting authentication with stored credentials")
-        if await self._authenticate_with_credentials():
-            _LOGGER.info("Initial authentication successful during setup")
-        else:
-            _LOGGER.warning("Initial authentication failed during setup")
-
-    async def _validate_session(self) -> bool:
-        """Check if the current session is valid by making a lightweight API call."""
-        try:
-            # Make a simple API call to check if session is valid
-            await self._api.get_subscription_details()
-            return True
-        except asyncio.CancelledError:
-            raise
-        except Exception as err:
-            _LOGGER.debug("Session validation failed: %s", err)
-            return False
-
-    async def _authenticate_with_credentials(self) -> bool:
-        """Authenticate using stored credentials."""
-        async with self._auth_lock:
-            # Rate limiting: don't attempt re-authentication more than once per minute
-            current_time = time.time()
-            if current_time - self._last_auth_attempt < 60:
-                _LOGGER.debug(
-                    "Rate limiting: skipping re-authentication (last attempt was %.0f seconds ago)",
-                    current_time - self._last_auth_attempt,
-                )
-                return False
-
-            self._last_auth_attempt = current_time
-
-            try:
-                config_data = self.config_entry.data
-                email = config_data.get(CONF_EMAIL)
-                password = config_data.get(CONF_PASSWORD)
-
-                if not email or not password:
-                    _LOGGER.error("Missing email or password in config entry")
-                    return False
-
-                _LOGGER.debug("Attempting to authenticate with stored credentials")
-
-                mfa_secret = config_data.get(CONF_MFA_SECRET)
-
-                # Create a fresh API instance for re-authentication to avoid state issues
-                fresh_api = MonarchMoney()
-                await monarch_login(fresh_api, email, password, mfa_secret)
-                _LOGGER.info("Successfully authenticated")
-
-                # Replace the old API instance with the fresh authenticated one
-                self._api = fresh_api
-
-                # Persist the new token in the config entry (no pickle file needed)
-                self.hass.config_entries.async_update_entry(
-                    self.config_entry,
-                    data={**self.config_entry.data, CONF_TOKEN: fresh_api.token},
-                )
-
-                return True
-
-            except asyncio.CancelledError:
-                raise
-            except RequireMFAException:
-                _LOGGER.warning(
-                    "MFA required but no valid MFA secret stored. User needs to reconfigure."
-                )
-                return False
-            except Exception as err:
-                _LOGGER.error("Failed to authenticate with stored credentials: %s", err)
-                return False
 
     async def _fetch_api_data(self) -> MonarchData:
         """Fetch all data sets from the Monarch API."""
@@ -274,57 +198,26 @@ class MonarchCoordinator(DataUpdateCoordinator[MonarchData]):
 
         return data
 
-    @staticmethod
-    def _is_auth_error(err: Exception) -> bool:
-        """Check if an exception indicates an authentication error."""
-        error_str = str(err).lower()
-        return any(
-            keyword in error_str
-            for keyword in ("unauthorized", "authentication", "401")
-        )
-
     async def _async_update_data(self) -> MonarchData:
-        """Fetch data from API endpoint."""
+        """Fetch data from the API, classifying failures by exception type."""
         try:
             async with asyncio.timeout(self._timeout):
-                try:
-                    return await self._fetch_api_data()
-                except RequireMFAException as err:
-                    _LOGGER.error("MFA required for Monarch Money authentication")
-                    raise ConfigEntryAuthFailed(
-                        "Multi-factor authentication required. Please reconfigure the integration."
-                    ) from err
-                except Exception as err:
-                    _LOGGER.error("Error fetching data from Monarch API: %s", err)
-                    if self._is_auth_error(err):
-                        _LOGGER.info(
-                            "Authentication failed, attempting to re-authenticate"
-                        )
-                        if await self._authenticate_with_credentials():
-                            _LOGGER.info(
-                                "Re-authentication successful, retrying data fetch"
-                            )
-                            try:
-                                return await self._fetch_api_data()
-                            except Exception as retry_err:
-                                _LOGGER.error(
-                                    "Data fetch failed after re-authentication: %s",
-                                    retry_err,
-                                )
-                                raise ConfigEntryAuthFailed(
-                                    f"Authentication failed: {retry_err}"
-                                ) from retry_err
-                        else:
-                            _LOGGER.error(
-                                "Re-authentication failed, triggering config flow"
-                            )
-                            raise ConfigEntryAuthFailed(
-                                f"Authentication failed: {err}"
-                            ) from err
-                    raise UpdateFailed(
-                        f"Error communicating with API: {err}"
-                    ) from err
-        except ConfigEntryAuthFailed:
-            raise
-        except Exception as err:
-            raise UpdateFailed(f"Error communicating with API: {err}") from err
+                return await self._fetch_api_data()
+        except (LoginFailedException, RequireMFAException) as err:
+            raise ConfigEntryAuthFailed(
+                "Monarch rejected the stored session; log in again"
+            ) from err
+        except TransportServerError as err:
+            if err.code in _AUTH_STATUS_CODES:
+                raise ConfigEntryAuthFailed(
+                    "Monarch rejected the stored session; log in again"
+                ) from err
+            raise UpdateFailed(f"Monarch API returned HTTP {err.code}") from err
+        except (TimeoutError, ClientError, TransportConnectionFailed) as err:
+            raise UpdateFailedUnreachable(
+                f"Cannot reach Monarch: {type(err).__name__}"
+            ) from err
+        except TransportError as err:
+            raise UpdateFailed(
+                f"Monarch API request failed: {type(err).__name__}"
+            ) from err

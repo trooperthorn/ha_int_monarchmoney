@@ -6,6 +6,7 @@ import logging
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import entity_registry as er
 
 from .const import (
@@ -13,46 +14,50 @@ from .const import (
     CONF_ENABLE_CREDIT_SCORE,
     CONF_ENABLE_HOLDINGS,
     CONF_ENABLE_RECURRING,
+    CONF_TOKEN,
     DOMAIN,
     PLATFORMS,
 )
-from .update_coordinator import MonarchCoordinator
+from .update_coordinator import MonarchConfigEntry, MonarchCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
 
 async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
     """Migrate old config entries to current version."""
-    if config_entry.version == 1:
-        _LOGGER.debug("Migrating config entry from version 1 to 2")
-        hass.config_entries.async_update_entry(config_entry, version=2)
+    if config_entry.version > 3:
+        return False
+    if config_entry.version < 3:
+        # Versions 1 and 2 stored the account password and, optionally, the
+        # TOTP seed. Version 3 keeps the session token only. The unique ID is
+        # left alone so existing entities keep their identity.
+        _LOGGER.debug(
+            "Migrating config entry from version %s to 3", config_entry.version
+        )
+        token = config_entry.data.get(CONF_TOKEN)
+        hass.config_entries.async_update_entry(
+            config_entry,
+            data={CONF_TOKEN: token} if token else {},
+            version=3,
+        )
     return True
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: MonarchConfigEntry) -> bool:
     """Set up Monarch Money from a config entry."""
+    if not entry.data.get(CONF_TOKEN):
+        raise ConfigEntryAuthFailed("No Monarch session token stored; log in again")
+    _cleanup_disabled_entities(hass, entry)
     coordinator = MonarchCoordinator(hass, entry)
     await coordinator.async_config_entry_first_refresh()
-    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
+    entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    entry.async_on_unload(entry.add_update_listener(_async_update_options))
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_unload_entry(hass: HomeAssistant, entry: MonarchConfigEntry) -> bool:
     """Unload a config entry."""
-    ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
-    if ok:
-        hass.data[DOMAIN].pop(entry.entry_id)
-    return ok
-
-
-async def _async_update_options(
-    hass: HomeAssistant, config_entry: ConfigEntry
-) -> None:
-    """Update options and clean up entities for disabled features."""
-    _cleanup_disabled_entities(hass, config_entry)
-    await hass.config_entries.async_reload(config_entry.entry_id)
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 
 def _cleanup_disabled_entities(

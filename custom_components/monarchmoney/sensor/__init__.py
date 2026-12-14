@@ -5,7 +5,6 @@ from __future__ import annotations
 import logging
 
 from homeassistant.components.sensor import SensorEntity
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -16,7 +15,7 @@ from ..const import (
     CONF_ENABLE_HOLDINGS,
     DOMAIN,
 )
-from ..update_coordinator import MonarchCoordinator
+from ..update_coordinator import MonarchConfigEntry
 from .aggregated_holding import MonarchAggregatedHoldingSensor
 from .cashflow import MonarchMoneyCashFlowSensor
 from .category import MonarchMoneyCategorySensor
@@ -33,11 +32,11 @@ _LOGGER = logging.getLogger(__name__)
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    config_entry: ConfigEntry,
+    config_entry: MonarchConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up Monarch Money sensors from a config entry."""
-    coordinator: MonarchCoordinator = hass.data[DOMAIN][config_entry.entry_id]
+    coordinator = config_entry.runtime_data
     unique_id = config_entry.unique_id
     options = config_entry.options
     data = coordinator.data
