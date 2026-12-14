@@ -7,7 +7,9 @@ import logging
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.typing import ConfigType
 
 from .binary_sensor import CONNECTION_UNIQUE_ID_PART
 from .const import (
@@ -18,16 +20,27 @@ from .const import (
     CONF_ENABLE_GOALS,
     CONF_ENABLE_HOLDINGS,
     CONF_ENABLE_RECURRING,
+    CONF_ENABLE_TRANSACTIONS,
     CONF_TOKEN,
     DOMAIN,
     PLATFORMS,
 )
+from .event import TRANSACTION_EVENT_UNIQUE_ID_PART
 from .sensor.account import ACCOUNT_UNIQUE_ID_PART
 from .sensor.budget import BUDGET_UNIQUE_ID_PART
 from .sensor.goal import GOAL_UNIQUE_ID_PART
+from .services import async_setup_services
 from .update_coordinator import MonarchConfigEntry, MonarchCoordinator
 
 _LOGGER = logging.getLogger(__name__)
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register services; they exist whether or not an entry is loaded."""
+    async_setup_services(hass)
+    return True
 
 
 async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
@@ -139,6 +152,14 @@ def _cleanup_disabled_entities(
             entry.domain == "sensor"
             and not options.get(CONF_ENABLE_GOALS, False)
             and entry.unique_id.startswith(f"{prefix}{GOAL_UNIQUE_ID_PART}")
+        ):
+            should_remove = True
+
+        # Transaction event entity
+        elif (
+            entry.domain == "event"
+            and not options.get(CONF_ENABLE_TRANSACTIONS, False)
+            and entry.unique_id == f"{prefix}{TRANSACTION_EVENT_UNIQUE_ID_PART}"
         ):
             should_remove = True
 

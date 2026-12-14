@@ -69,6 +69,9 @@ def _data_shape(data: MonarchData) -> dict[str, Any]:
         if data.budgets
         else None,
         "goal_count": len(data.goals) if data.goals is not None else None,
+        "transaction_count": len(data.transactions)
+        if data.transactions is not None
+        else None,
     }
 
 

@@ -20,6 +20,9 @@ from homeassistant.config_entries import (
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD, CONF_SCAN_INTERVAL
 from homeassistant.core import callback
 from homeassistant.helpers.selector import (
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
@@ -41,12 +44,18 @@ from .const import (
     CONF_ENABLE_GOALS,
     CONF_ENABLE_HOLDINGS,
     CONF_ENABLE_RECURRING,
+    CONF_ENABLE_TRANSACTIONS,
     CONF_MFA_CODE,
     CONF_TIMEOUT,
     CONF_TOKEN,
+    CONF_TRANSACTIONS_COUNT,
+    CONF_TRANSACTIONS_MIN_AMOUNT,
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_TIMEOUT,
+    DEFAULT_TRANSACTIONS_COUNT,
+    DEFAULT_TRANSACTIONS_MIN_AMOUNT,
     DOMAIN,
+    MAX_TRANSACTIONS_COUNT,
     VALUES_SCAN_INTERVAL,
     VALUES_TIMEOUT,
 )
@@ -119,6 +128,9 @@ def _build_options_schema(
     enable_recurring: bool = False,
     enable_budgets: bool = False,
     enable_goals: bool = False,
+    enable_transactions: bool = False,
+    transactions_count: int = DEFAULT_TRANSACTIONS_COUNT,
+    transactions_min_amount: float = DEFAULT_TRANSACTIONS_MIN_AMOUNT,
 ) -> vol.Schema:
     """Build options schema with current values as defaults."""
     return vol.Schema(
@@ -148,6 +160,24 @@ def _build_options_schema(
                 CONF_ENABLE_BUDGETS, default=enable_budgets
             ): bool,
             vol.Optional(CONF_ENABLE_GOALS, default=enable_goals): bool,
+            vol.Optional(
+                CONF_ENABLE_TRANSACTIONS, default=enable_transactions
+            ): bool,
+            vol.Optional(
+                CONF_TRANSACTIONS_COUNT, default=transactions_count
+            ): NumberSelector(
+                NumberSelectorConfig(
+                    min=1,
+                    max=MAX_TRANSACTIONS_COUNT,
+                    step=1,
+                    mode=NumberSelectorMode.BOX,
+                )
+            ),
+            vol.Optional(
+                CONF_TRANSACTIONS_MIN_AMOUNT, default=transactions_min_amount
+            ): NumberSelector(
+                NumberSelectorConfig(min=0, step="any", mode=NumberSelectorMode.BOX)
+            ),
         }
     )
 
@@ -308,6 +338,10 @@ class MonarchOptionsFlowHandler(OptionsFlowWithReload):
             # SelectSelector returns strings; convert back to int for storage
             user_input[CONF_SCAN_INTERVAL] = int(user_input[CONF_SCAN_INTERVAL])
             user_input[CONF_TIMEOUT] = int(user_input[CONF_TIMEOUT])
+            # NumberSelector returns a float
+            user_input[CONF_TRANSACTIONS_COUNT] = int(
+                user_input.get(CONF_TRANSACTIONS_COUNT, DEFAULT_TRANSACTIONS_COUNT)
+            )
             return self.async_create_entry(title="", data=user_input)
 
         opts = self.config_entry.options
@@ -323,5 +357,14 @@ class MonarchOptionsFlowHandler(OptionsFlowWithReload):
                 enable_recurring=opts.get(CONF_ENABLE_RECURRING, False),
                 enable_budgets=opts.get(CONF_ENABLE_BUDGETS, False),
                 enable_goals=opts.get(CONF_ENABLE_GOALS, False),
+                enable_transactions=opts.get(CONF_ENABLE_TRANSACTIONS, False),
+                transactions_count=int(
+                    opts.get(CONF_TRANSACTIONS_COUNT, DEFAULT_TRANSACTIONS_COUNT)
+                ),
+                transactions_min_amount=float(
+                    opts.get(
+                        CONF_TRANSACTIONS_MIN_AMOUNT, DEFAULT_TRANSACTIONS_MIN_AMOUNT
+                    )
+                ),
             ),
         )
