@@ -1,0 +1,5 @@
+# Security-sensitive runtime and delivery surfaces require owner review.
+/custom_components/monarchmoney/ @trooperthorn
+/.github/workflows/ @trooperthorn
+/scripts/ @trooperthorn
+/SECURITY.md @trooperthorn

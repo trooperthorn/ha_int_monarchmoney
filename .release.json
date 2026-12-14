@@ -1,0 +1,9 @@
+{
+  "tag_prefix": "v",
+  "timezone": "America/Chicago",
+  "archive": {"source": "custom_components/monarchmoney", "name": "monarchmoney.zip"},
+  "release_paths": ["custom_components/monarchmoney"],
+  "version_fields": [
+    {"path": "custom_components/monarchmoney/manifest.json", "kind": "json", "key": "version"}
+  ]
+}
