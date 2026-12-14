@@ -33,9 +33,12 @@ from .const import (
     CONF_ENABLE_GOALS,
     CONF_ENABLE_HOLDINGS,
     CONF_ENABLE_RECURRING,
+    CONF_ENABLE_TRANSACTIONS,
     CONF_TOKEN,
+    CONF_TRANSACTIONS_COUNT,
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_TIMEOUT,
+    DEFAULT_TRANSACTIONS_COUNT,
     DOMAIN,
 )
 from .models import (
@@ -47,6 +50,7 @@ from .models import (
     MonarchData,
     RecurringTransaction,
     SavingsGoal,
+    Transaction,
     TransactionCategory,
 )
 
@@ -181,6 +185,13 @@ class MonarchCoordinator(DataUpdateCoordinator[MonarchData]):
                 graphql_query=SAVINGS_GOALS_QUERY,
             )
 
+        if options.get(CONF_ENABLE_TRANSACTIONS, False):
+            optional_tasks["transactions"] = self._api.get_transactions(
+                limit=int(
+                    options.get(CONF_TRANSACTIONS_COUNT, DEFAULT_TRANSACTIONS_COUNT)
+                )
+            )
+
         if optional_tasks:
             keys = list(optional_tasks.keys())
             results = await asyncio.gather(
@@ -191,6 +202,8 @@ class MonarchCoordinator(DataUpdateCoordinator[MonarchData]):
                     _LOGGER.error("Failed to fetch %s: %s", key, type(result).__name__)
                 elif key == "credit_history":
                     data.credit_history = CreditHistory.from_api(result)
+                elif key == "transactions":
+                    data.transactions = Transaction.list_from_api(result)
                 elif key == "goals":
                     data.goals = [
                         goal
@@ -245,6 +258,11 @@ class MonarchCoordinator(DataUpdateCoordinator[MonarchData]):
                 )
 
         return data
+
+    async def async_fetch_transactions(self, **kwargs: Any) -> dict[str, Any]:
+        """Fetch transactions on demand, under the configured timeout."""
+        async with asyncio.timeout(self._timeout):
+            return await self._api.get_transactions(**kwargs)
 
     async def _async_update_data(self) -> MonarchData:
         """Fetch data from the API, classifying failures by exception type."""

@@ -48,7 +48,10 @@
           "enable_aggregated_holdings": "Enable Aggregated Investment Holdings",
           "enable_recurring": "Enable Recurring Transactions Calendar",
           "enable_budgets": "Enable Budgets",
-          "enable_goals": "Enable Savings Goals"
+          "enable_goals": "Enable Savings Goals",
+          "enable_transactions": "Enable Recent Transactions",
+          "transactions_count": "Recent transactions to fetch",
+          "transactions_min_amount": "Large transaction minimum amount"
         },
         "data_description": {
           "enable_accounts": "Create a balance sensor per account, plus a problem sensor per institution login that turns on when Monarch needs you to reconnect it.",
@@ -57,9 +60,57 @@
           "enable_aggregated_holdings": "Create one sensor per unique security (e.g. VTI) with totals aggregated across all brokerage accounts. Requires the same API calls as per-account holdings.",
           "enable_recurring": "Show upcoming recurring transactions in a calendar entity.",
           "enable_budgets": "Create sensors for this month's budget: planned, actual and remaining expenses, actual income, and the remaining amount for each budgeted category. Adds one API call per poll.",
-          "enable_goals": "Create a sensor per savings goal with its current balance, target and progress. Archived goals are left out. Adds one API call per poll."
+          "enable_goals": "Create a sensor per savings goal with its current balance, target and progress. Archived goals are left out. Adds one API call per poll.",
+          "enable_transactions": "Fetch the most recent transactions on each poll, fire an event for each new large one, and allow the get_transactions action. Merchant names are kept out of sensor attributes, but the last event's details are stored with the event entity. Adds one API call per poll.",
+          "transactions_count": "How many of the newest transactions each poll looks at. Raise it if more than this many can arrive between polls.",
+          "transactions_min_amount": "The event fires for new transactions whose amount, ignoring sign, is at least this. Use 0 for every new transaction."
         }
       }
+    }
+  },
+  "services": {
+    "get_transactions": {
+      "name": "Get transactions",
+      "description": "Returns transactions from Monarch, newest first. Requires the Recent Transactions option.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Monarch account",
+          "description": "The Monarch entry to query. Needed only when more than one is set up."
+        },
+        "limit": {
+          "name": "Limit",
+          "description": "Maximum number of transactions. Defaults to the configured recent transactions count."
+        },
+        "start_date": {
+          "name": "Start date",
+          "description": "Earliest transaction date. Must be given together with the end date."
+        },
+        "end_date": {
+          "name": "End date",
+          "description": "Latest transaction date. Must be given together with the start date."
+        },
+        "search": {
+          "name": "Search",
+          "description": "Text to search for, as in Monarch's transaction search."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "entry_not_loaded": {
+      "message": "That Monarch entry does not exist or is not loaded."
+    },
+    "entry_required": {
+      "message": "Choose a Monarch entry: there is not exactly one loaded."
+    },
+    "transactions_disabled": {
+      "message": "Turn on Recent Transactions in the Monarch options first."
+    },
+    "date_range_reversed": {
+      "message": "The start date is after the end date."
+    },
+    "transactions_failed": {
+      "message": "Monarch did not return the transactions."
     }
   }
 }

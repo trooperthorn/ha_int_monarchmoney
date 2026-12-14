@@ -596,6 +596,52 @@ class SavingsGoal:
 
 
 @dataclass
+class Transaction:
+    """One transaction, reduced to what an automation needs."""
+
+    id: str
+    date: str | None = None
+    amount: float | None = None
+    merchant: str | None = None
+    category: str | None = None
+    account: str | None = None
+    pending: bool = False
+
+    @classmethod
+    def from_api(cls, data: dict[str, Any]) -> Transaction | None:
+        """Parse one allTransactions result; an item without an ID gives None."""
+        if data.get("id") is None:
+            return None
+        return cls(
+            id=str(data["id"]),
+            date=data.get("date"),
+            amount=_optional_float(data.get("amount")),
+            merchant=(data.get("merchant") or {}).get("name"),
+            category=(data.get("category") or {}).get("name"),
+            account=(data.get("account") or {}).get("displayName"),
+            pending=bool(data.get("pending")),
+        )
+
+    @classmethod
+    def list_from_api(cls, data: dict[str, Any]) -> list[Transaction]:
+        """Parse a get_transactions response."""
+        results = (data.get("allTransactions") or {}).get("results") or []
+        return [t for item in results if (t := cls.from_api(item)) is not None]
+
+    def as_dict(self) -> dict[str, Any]:
+        """Return the transaction as service response or event data."""
+        return {
+            "id": self.id,
+            "date": self.date,
+            "amount": self.amount,
+            "merchant": self.merchant,
+            "category": self.category,
+            "account": self.account,
+            "pending": self.pending,
+        }
+
+
+@dataclass
 class MonarchData:
     """Aggregated data fetched by the update coordinator.
 
@@ -612,3 +658,5 @@ class MonarchData:
     budgets: BudgetData | None = None
     # None until a savings goals call has succeeded.
     goals: list[SavingsGoal] | None = None
+    # Newest first. None until a transactions call has succeeded.
+    transactions: list[Transaction] | None = None

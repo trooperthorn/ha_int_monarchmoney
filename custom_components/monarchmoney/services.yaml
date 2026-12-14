@@ -1,0 +1,26 @@
+get_transactions:
+  fields:
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: monarchmoney
+    limit:
+      required: false
+      selector:
+        number:
+          min: 1
+          max: 500
+          mode: box
+    start_date:
+      required: false
+      selector:
+        date:
+    end_date:
+      required: false
+      selector:
+        date:
+    search:
+      required: false
+      selector:
+        text:

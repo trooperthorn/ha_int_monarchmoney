@@ -13,6 +13,7 @@ Track all your Monarch Money financial data - account balances, net worth, cash 
 - **Connection problem sensors** - one per institution login, on when Monarch needs you to reconnect it
 - **Budget sensors** *(optional)* - this month's planned, actual and remaining expenses, actual income, and remaining amount per budgeted category
 - **Savings goal sensors** *(optional)* - balance, target and progress for each goal that is not archived
+- **Recent transactions** *(optional)* - a `monarchmoney.get_transactions` action that returns transactions on request, and an event entity that fires for each new large transaction
 - **Net Worth sensor** - total net worth with assets/liabilities breakdown
 - **Cash Flow sensor** - monthly savings, income, and expenses with savings rate
 - **Income & Expense sensors** - totals with per-category breakdowns
@@ -56,6 +57,9 @@ After setup, go to the integration's **Options** to configure:
 | Recurring transactions | Off | Enable recurring transactions calendar |
 | Budgets | Off | Enable budget sensors for the current month |
 | Savings goals | Off | Enable a sensor per savings goal |
+| Recent transactions | Off | Enable the `get_transactions` action and the large transaction event |
+| Recent transactions to fetch | 25 | How many of the newest transactions each poll looks at (1 to 100) |
+| Large transaction minimum amount | 100 | The event fires for new transactions at or above this amount, ignoring sign |
 
 ## Screenshots
 

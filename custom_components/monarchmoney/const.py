@@ -9,6 +9,7 @@ PLATFORMS: list[Platform] = [
     Platform.SENSOR,
     Platform.BUTTON,
     Platform.CALENDAR,
+    Platform.EVENT,
 ]
 
 ATTRIBUTION = "Data provided by Monarch"
@@ -20,6 +21,13 @@ CONF_ENABLE_RECURRING = "enable_recurring"
 CONF_ENABLE_ACCOUNTS = "enable_accounts"
 CONF_ENABLE_BUDGETS = "enable_budgets"
 CONF_ENABLE_GOALS = "enable_goals"
+CONF_ENABLE_TRANSACTIONS = "enable_transactions"
+CONF_TRANSACTIONS_COUNT = "transactions_count"
+CONF_TRANSACTIONS_MIN_AMOUNT = "transactions_min_amount"
+DEFAULT_TRANSACTIONS_COUNT = 25
+DEFAULT_TRANSACTIONS_MIN_AMOUNT = 100.0
+MAX_TRANSACTIONS_COUNT = 100
+SERVICE_GET_TRANSACTIONS = "get_transactions"
 CONF_ENABLE_CREDIT_SCORE = "enable_credit_score"
 CONF_ENABLE_HOLDINGS = "enable_holdings"
 CONF_ENABLE_AGGREGATED_HOLDINGS = "enable_aggregated_holdings"
