@@ -3,7 +3,34 @@
 All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+Releases of this fork use calendar versions, `YYYY.MM.DD.N`, tagged with a `v` prefix.
+Entries for 2.1.2 and earlier are from the original project and use semantic versions.
+
+## [2026.12.14.1] - 2026-12-14
+
+First release of the trooperthorn fork. Requires Home Assistant 2026.12.0 or newer.
+
+### Breaking
+- **Entity unique IDs changed** - they are built from a Monarch account ID instead of the email address. Delete the old entry and set the integration up again; see the README.
+- **Stored password and MFA secret removed** - the config entry keeps the session token only. Entries from 2.1.2 are migrated on load by deleting the password and MFA secret. There is no automatic re-login; Home Assistant asks for a new login when Monarch rejects the token.
+
+### Security
+- Login errors are classified by exception type and HTTP status instead of by searching the error text.
+- Logs no longer contain API payloads, account names, IDs or balances.
+- Diagnostics download added, limited to counts and types with the token, email and account ID redacted.
+- Workflows are pinned by commit with read-only permissions; Dependabot is enabled, and CodeQL and bandit run on every change.
+
+### Added
+- Per-account balance sensors and per-institution connection problem sensors.
+- Budget sensors for the current month *(optional)*.
+- Savings goal sensors *(optional)*.
+- `monarchmoney.get_transactions` action and a large transaction event entity *(optional)*.
+
+### Changed
+- `monarchmoneycommunity` requirement is a range, `>=1.6.0,<2`, so it no longer conflicts with the version Home Assistant core installs.
+- An unreachable Monarch is logged once at info level instead of as an error on every poll.
+
+---
 
 ## [2.1.2] - 2026-07-31
 
