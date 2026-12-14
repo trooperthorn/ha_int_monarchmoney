@@ -6,7 +6,6 @@ import logging
 from typing import Any
 
 import voluptuous as vol
-
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigEntry, ConfigFlowResult, OptionsFlow
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD, CONF_SCAN_INTERVAL
@@ -18,9 +17,9 @@ from homeassistant.helpers.selector import (
     SelectSelectorConfig,
     SelectSelectorMode,
 )
-from monarchmoney import MonarchMoney, RequireMFAException, LoginFailedException
 
-from .util import monarch_login
+from monarchmoney import LoginFailedException, MonarchMoney, RequireMFAException
+
 from .const import (
     CONF_ENABLE_AGGREGATED_HOLDINGS,
     CONF_ENABLE_CREDIT_SCORE,
@@ -36,6 +35,7 @@ from .const import (
     VALUES_SCAN_INTERVAL,
     VALUES_TIMEOUT,
 )
+from .util import monarch_login
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -192,11 +192,11 @@ class MonarchConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 self._user_input[CONF_PASSWORD],
                 self._user_input.get(CONF_MFA_SECRET),
             )
-        except RequireMFAException:
+        except RequireMFAException as exc:
             _LOGGER.info(
                 "MFA required for Monarch Money authentication (caught during login)"
             )
-            raise RequireMFA
+            raise RequireMFA from exc
         except LoginFailedException as exc:
             _LOGGER.error("Failed to login to Monarch Money")
             error_str = str(exc).lower()
@@ -207,7 +207,7 @@ class MonarchConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             # Check if this is an MFA-related error
             elif self._is_mfa_error(error_str):
                 _LOGGER.info("Detected possible MFA requirement from login error")
-                raise RequireMFA
+                raise RequireMFA from exc
             else:
                 raise InvalidAuth from exc
         except (ConnectionError, TimeoutError, OSError) as exc:
@@ -219,7 +219,7 @@ class MonarchConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             error_str = str(exc).lower()
             if self._is_mfa_error(error_str):
                 _LOGGER.info("Detected possible MFA requirement from login error")
-                raise RequireMFA
+                raise RequireMFA from exc
             raise InvalidAuth from exc
 
         _LOGGER.info("Successfully authenticated with Monarch Money")

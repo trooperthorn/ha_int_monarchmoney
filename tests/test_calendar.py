@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date
 
 from custom_components.monarchmoney.models import RecurringTransaction
 from tests.const import MOCK_RECURRING_RESPONSE

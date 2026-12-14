@@ -12,13 +12,13 @@ import pytest
 # Import the coordinator; requires homeassistant to be installed.
 # If not available, the entire module is skipped.
 pytest.importorskip("homeassistant")
-from custom_components.monarchmoney.update_coordinator import MonarchCoordinator  # noqa: E402
 from custom_components.monarchmoney.const import (  # noqa: E402
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_TIMEOUT,
     VALUES_SCAN_INTERVAL,
     VALUES_TIMEOUT,
 )
+from custom_components.monarchmoney.update_coordinator import MonarchCoordinator  # noqa: E402
 
 
 class TestIsAuthError:

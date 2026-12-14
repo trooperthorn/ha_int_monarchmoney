@@ -6,8 +6,6 @@ and MFA secret handling patterns used in the integration.
 
 from __future__ import annotations
 
-import pytest
-
 from custom_components.monarchmoney.config_flow import MonarchConfigFlow
 from custom_components.monarchmoney.const import (
     CONF_MFA_SECRET,
@@ -150,7 +148,6 @@ class TestMfaSecretHandling:
 
     def test_no_existing_secret_no_input(self) -> None:
         """Test no-op when there is no existing secret and no input."""
-        user_input: dict = {}
         current = {"email": "test@test.com"}
         result = dict(current)
         result.pop(CONF_MFA_SECRET, None)  # Mirrors the else branch
