@@ -11,6 +11,7 @@ Track all your Monarch Money financial data - account balances, net worth, cash 
 - **Account sensors** - balances grouped by type (Cash, Credit Cards, Investments, Loans, Real Estate, Vehicles, Valuables, etc.)
 - **Per-account sensors** - one balance sensor per account, with credit limit, APR and minimum payment where Monarch has them
 - **Connection problem sensors** - one per institution login, on when Monarch needs you to reconnect it
+- **Budget sensors** *(optional)* - this month's planned, actual and remaining expenses, actual income, and remaining amount per budgeted category
 - **Net Worth sensor** - total net worth with assets/liabilities breakdown
 - **Cash Flow sensor** - monthly savings, income, and expenses with savings rate
 - **Income & Expense sensors** - totals with per-category breakdowns
@@ -52,6 +53,7 @@ After setup, go to the integration's **Options** to configure:
 | Investment holdings | Off | Enable per-security holding sensors |
 | Aggregated holdings | Off | Enable aggregated investment holdings across accounts |
 | Recurring transactions | Off | Enable recurring transactions calendar |
+| Budgets | Off | Enable budget sensors for the current month |
 
 ## Screenshots
 

@@ -21,11 +21,13 @@ from homeassistant.helpers.update_coordinator import (
     UpdateFailed,
     UpdateFailedUnreachable,
 )
+from homeassistant.util import dt as dt_util
 
 from monarchmoney import LoginFailedException, MonarchMoney, RequireMFAException
 
 from .const import (
     CONF_ENABLE_AGGREGATED_HOLDINGS,
+    CONF_ENABLE_BUDGETS,
     CONF_ENABLE_CREDIT_SCORE,
     CONF_ENABLE_HOLDINGS,
     CONF_ENABLE_RECURRING,
@@ -37,6 +39,7 @@ from .const import (
 from .models import (
     Account,
     AccountHoldings,
+    BudgetData,
     CashflowData,
     CreditHistory,
     MonarchData,
@@ -136,6 +139,15 @@ class MonarchCoordinator(DataUpdateCoordinator[MonarchData]):
                 end_date=end.strftime("%Y-%m-%d"),
             )
 
+        budget_month = dt_util.now().date().replace(day=1)
+        if options.get(CONF_ENABLE_BUDGETS, False):
+            _, last_day = cal_module.monthrange(budget_month.year, budget_month.month)
+            optional_tasks["budgets"] = self._api.get_budgets(
+                start_date=budget_month.isoformat(),
+                end_date=budget_month.replace(day=last_day).isoformat(),
+                use_v2_goals=False,
+            )
+
         if optional_tasks:
             keys = list(optional_tasks.keys())
             results = await asyncio.gather(
@@ -146,6 +158,10 @@ class MonarchCoordinator(DataUpdateCoordinator[MonarchData]):
                     _LOGGER.error("Failed to fetch %s: %s", key, type(result).__name__)
                 elif key == "credit_history":
                     data.credit_history = CreditHistory.from_api(result)
+                elif key == "budgets":
+                    data.budgets = BudgetData.from_api(
+                        result, budget_month.isoformat()
+                    )
                 elif key == "recurring":
                     items = result.get("recurringTransactionItems") or []
                     data.recurring = [

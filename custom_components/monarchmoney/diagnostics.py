@@ -59,6 +59,15 @@ def _data_shape(data: MonarchData) -> dict[str, Any]:
         else None,
         "holdings_per_account": [len(group.holdings) for group in data.holdings],
         "recurring_count": len(data.recurring),
+        "budgets": {
+            "month": data.budgets.month,
+            "has_expense_totals": data.budgets.expenses is not None,
+            "has_income_totals": data.budgets.income is not None,
+            "category_line_count": sum(1 for x in data.budgets.lines if not x.is_group),
+            "group_line_count": sum(1 for x in data.budgets.lines if x.is_group),
+        }
+        if data.budgets
+        else None,
     }
 
 
