@@ -44,6 +44,9 @@ from .models import (
     TransactionCategory,
 )
 
+# Log messages in this integration never include API payloads, account names,
+# balances, or exception text. Exception text from the API client can quote
+# the response body, so failures are logged by exception class only.
 _LOGGER = logging.getLogger(__name__)
 
 type MonarchConfigEntry = ConfigEntry[MonarchCoordinator]
@@ -140,7 +143,7 @@ class MonarchCoordinator(DataUpdateCoordinator[MonarchData]):
             )
             for key, result in zip(keys, results, strict=True):
                 if isinstance(result, Exception):
-                    _LOGGER.error("Failed to fetch %s: %s", key, result)
+                    _LOGGER.error("Failed to fetch %s: %s", key, type(result).__name__)
                 elif key == "credit_history":
                     data.credit_history = CreditHistory.from_api(result)
                 elif key == "recurring":
@@ -155,14 +158,6 @@ class MonarchCoordinator(DataUpdateCoordinator[MonarchData]):
         if options.get(CONF_ENABLE_HOLDINGS, False) or options.get(
             CONF_ENABLE_AGGREGATED_HOLDINGS, False
         ):
-            for a in data.accounts:
-                _LOGGER.debug(
-                    "Account %s (id=%s): type=%s is_hidden=%s",
-                    a.display_name,
-                    a.id,
-                    a.account_type.name,
-                    a.is_hidden,
-                )
             brokerage_accounts = [
                 a
                 for a in data.accounts
@@ -179,17 +174,15 @@ class MonarchCoordinator(DataUpdateCoordinator[MonarchData]):
                 for account, result in zip(brokerage_accounts, holdings_results, strict=True):
                     if isinstance(result, Exception):
                         _LOGGER.error(
-                            "Failed to fetch holdings for %s: %s",
-                            account.display_name,
-                            result,
+                            "Failed to fetch holdings for a brokerage account: %s",
+                            type(result).__name__,
                         )
                     else:
                         acct_holdings = AccountHoldings.from_api(account, result)
                         data.holdings.append(acct_holdings)
                         _LOGGER.debug(
-                            "Parsed %d holdings for %s",
+                            "Parsed %d holdings for a brokerage account",
                             len(acct_holdings.holdings),
-                            account.display_name,
                         )
                 _LOGGER.debug(
                     "Fetched holdings for %d brokerage accounts",

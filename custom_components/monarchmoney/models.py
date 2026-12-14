@@ -298,7 +298,7 @@ class AccountHoldings:
             # but embed the security details inside a nested "holdings" list.
             if not node.get("security"):
                 _LOGGER.debug(
-                    "Holding node missing security, raw node: %s", node
+                    "Holding has no security object; reading the nested holding"
                 )
                 nested = (node.get("holdings") or [{}])[0]
                 if nested:
@@ -322,10 +322,8 @@ class AccountHoldings:
                         balance = account_obj.display_balance
                         quantity = node.get("quantity") or 0.0
                         _LOGGER.debug(
-                            "Single nested holding: overriding totalValue %s "
-                            "with account balance %s",
-                            node.get("totalValue"),
-                            balance,
+                            "Single nested holding: using the account balance "
+                            "as its total value"
                         )
                         node = {**node, "totalValue": balance}
                         if quantity > 0:

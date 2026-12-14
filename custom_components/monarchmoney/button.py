@@ -53,6 +53,8 @@ class MonarchRefreshButton(MonarchEntity, ButtonEntity):
         try:
             await self.coordinator.api.request_accounts_refresh(account_ids)
         except Exception as err:
-            raise HomeAssistantError(f"Failed to refresh accounts: {err}") from err
+            raise HomeAssistantError(
+                f"Failed to refresh accounts: {type(err).__name__}"
+            ) from err
 
         await self.coordinator.async_request_refresh()
