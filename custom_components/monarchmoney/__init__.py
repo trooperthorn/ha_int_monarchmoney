@@ -13,6 +13,7 @@ from .binary_sensor import CONNECTION_UNIQUE_ID_PART
 from .const import (
     CONF_ENABLE_ACCOUNTS,
     CONF_ENABLE_AGGREGATED_HOLDINGS,
+    CONF_ENABLE_BUDGETS,
     CONF_ENABLE_CREDIT_SCORE,
     CONF_ENABLE_HOLDINGS,
     CONF_ENABLE_RECURRING,
@@ -21,6 +22,7 @@ from .const import (
     PLATFORMS,
 )
 from .sensor.account import ACCOUNT_UNIQUE_ID_PART
+from .sensor.budget import BUDGET_UNIQUE_ID_PART
 from .update_coordinator import MonarchConfigEntry, MonarchCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -119,6 +121,14 @@ def _cleanup_disabled_entities(
                 entry.domain == "binary_sensor"
                 and entry.unique_id.startswith(f"{prefix}{CONNECTION_UNIQUE_ID_PART}")
             )
+        ):
+            should_remove = True
+
+        # Budget sensors
+        elif (
+            entry.domain == "sensor"
+            and not options.get(CONF_ENABLE_BUDGETS, False)
+            and entry.unique_id.startswith(f"{prefix}{BUDGET_UNIQUE_ID_PART}")
         ):
             should_remove = True
 

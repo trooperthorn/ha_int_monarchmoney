@@ -36,6 +36,7 @@ from monarchmoney import (
 from .const import (
     CONF_ENABLE_ACCOUNTS,
     CONF_ENABLE_AGGREGATED_HOLDINGS,
+    CONF_ENABLE_BUDGETS,
     CONF_ENABLE_CREDIT_SCORE,
     CONF_ENABLE_HOLDINGS,
     CONF_ENABLE_RECURRING,
@@ -115,6 +116,7 @@ def _build_options_schema(
     enable_holdings: bool = False,
     enable_aggregated_holdings: bool = False,
     enable_recurring: bool = False,
+    enable_budgets: bool = False,
 ) -> vol.Schema:
     """Build options schema with current values as defaults."""
     return vol.Schema(
@@ -139,6 +141,9 @@ def _build_options_schema(
             ): bool,
             vol.Optional(
                 CONF_ENABLE_RECURRING, default=enable_recurring
+            ): bool,
+            vol.Optional(
+                CONF_ENABLE_BUDGETS, default=enable_budgets
             ): bool,
         }
     )
@@ -313,5 +318,6 @@ class MonarchOptionsFlowHandler(OptionsFlowWithReload):
                 enable_holdings=opts.get(CONF_ENABLE_HOLDINGS, False),
                 enable_aggregated_holdings=opts.get(CONF_ENABLE_AGGREGATED_HOLDINGS, False),
                 enable_recurring=opts.get(CONF_ENABLE_RECURRING, False),
+                enable_budgets=opts.get(CONF_ENABLE_BUDGETS, False),
             ),
         )

@@ -12,6 +12,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from ..const import (
     CONF_ENABLE_ACCOUNTS,
     CONF_ENABLE_AGGREGATED_HOLDINGS,
+    CONF_ENABLE_BUDGETS,
     CONF_ENABLE_CREDIT_SCORE,
     CONF_ENABLE_HOLDINGS,
     DOMAIN,
@@ -19,6 +20,12 @@ from ..const import (
 from ..update_coordinator import MonarchConfigEntry
 from .account import MonarchAccountSensor, account_is_listed
 from .aggregated_holding import MonarchAggregatedHoldingSensor
+from .budget import (
+    BUDGET_TOTALS,
+    MonarchBudgetLineSensor,
+    MonarchBudgetTotalSensor,
+    budget_line_key,
+)
 from .cashflow import MonarchMoneyCashFlowSensor
 from .category import MonarchMoneyCategorySensor
 from .constants import ATTR_OTHER, SENSOR_TYPES_GROUP
@@ -161,3 +168,33 @@ async def async_setup_entry(
 
         _add_new_accounts()
         config_entry.async_on_unload(coordinator.async_add_listener(_add_new_accounts))
+
+    # Budget sensors. A category that gets a budget later in Monarch gets its
+    # sensor on the next refresh.
+    if options.get(CONF_ENABLE_BUDGETS, False):
+        async_add_entities(
+            MonarchBudgetTotalSensor(coordinator, description, unique_id)
+            for description in BUDGET_TOTALS
+        )
+        known_budget_lines: set[str] = set()
+
+        @callback
+        def _add_new_budget_lines() -> None:
+            if not coordinator.data or not coordinator.data.budgets:
+                return
+            new = [
+                line
+                for line in coordinator.data.budgets.lines
+                if budget_line_key(line) not in known_budget_lines
+            ]
+            if new:
+                known_budget_lines.update(budget_line_key(line) for line in new)
+                async_add_entities(
+                    MonarchBudgetLineSensor(coordinator, line, unique_id)
+                    for line in new
+                )
+
+        _add_new_budget_lines()
+        config_entry.async_on_unload(
+            coordinator.async_add_listener(_add_new_budget_lines)
+        )

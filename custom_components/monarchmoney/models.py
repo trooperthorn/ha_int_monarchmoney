@@ -403,6 +403,145 @@ class RecurringTransaction:
 
 
 # ---------------------------------------------------------------------------
+# Budget models
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True, slots=True)
+class BudgetAmounts:
+    """Planned, actual and remaining amounts for one month.
+
+    Monarch reports expenses as positive numbers and remaining as planned
+    minus actual, so an overspent budget has a negative remaining amount.
+    """
+
+    planned: float | None
+    actual: float | None
+    remaining: float | None
+
+    @classmethod
+    def from_api(
+        cls, data: dict[str, Any] | None, planned_key: str = "plannedAmount"
+    ) -> BudgetAmounts | None:
+        if not data:
+            return None
+        return cls(
+            planned=data.get(planned_key),
+            actual=data.get("actualAmount"),
+            remaining=data.get("remainingAmount"),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class BudgetLine:
+    """The budget for one category, or for one group budgeted as a whole."""
+
+    id: str
+    name: str
+    group_name: str
+    group_type: str
+    is_group: bool
+    amounts: BudgetAmounts
+
+
+def _amounts_for_month(
+    monthly: list[dict[str, Any]] | None, month: str
+) -> BudgetAmounts | None:
+    for item in monthly or []:
+        if item.get("month") == month:
+            return BudgetAmounts.from_api(item, "plannedCashFlowAmount")
+    return None
+
+
+@dataclass(frozen=True, slots=True)
+class BudgetData:
+    """Budget totals and budgeted lines for a single month."""
+
+    month: str
+    income: BudgetAmounts | None
+    expenses: BudgetAmounts | None
+    fixed_expenses: BudgetAmounts | None
+    flexible_expenses: BudgetAmounts | None
+    non_monthly_expenses: BudgetAmounts | None
+    lines: list[BudgetLine]
+
+    @classmethod
+    def from_api(cls, data: dict[str, Any], month: str) -> BudgetData:
+        """Parse a get_budgets response; month is the first day, YYYY-MM-01.
+
+        Only lines with a planned amount are kept. Monarch returns a row for
+        every category, and most households budget a fraction of them.
+        """
+        budget = data.get("budgetData") or {}
+        totals: dict[str, Any] = next(
+            (t for t in budget.get("totalsByMonth") or [] if t.get("month") == month),
+            {},
+        )
+
+        groups: dict[str, dict[str, Any]] = {}
+        categories: dict[str, tuple[str, dict[str, Any]]] = {}
+        for group in data.get("categoryGroups") or []:
+            group_id = str(group.get("id") or "")
+            groups[group_id] = group
+            for category in group.get("categories") or []:
+                categories[str(category.get("id") or "")] = (
+                    category.get("name") or "",
+                    group,
+                )
+
+        lines: list[BudgetLine] = []
+        for row in budget.get("monthlyAmountsByCategory") or []:
+            category_id = str((row.get("category") or {}).get("id") or "")
+            amounts = _amounts_for_month(row.get("monthlyAmounts"), month)
+            if not category_id or category_id not in categories:
+                continue
+            if amounts is None or not amounts.planned:
+                continue
+            name, group = categories[category_id]
+            lines.append(
+                BudgetLine(
+                    id=category_id,
+                    name=name,
+                    group_name=group.get("name") or "",
+                    group_type=group.get("type") or "",
+                    is_group=False,
+                    amounts=amounts,
+                )
+            )
+        for row in budget.get("monthlyAmountsByCategoryGroup") or []:
+            group_id = str((row.get("categoryGroup") or {}).get("id") or "")
+            group = groups.get(group_id)
+            amounts = _amounts_for_month(row.get("monthlyAmounts"), month)
+            if not group or not group.get("groupLevelBudgetingEnabled"):
+                continue
+            if amounts is None or not amounts.planned:
+                continue
+            lines.append(
+                BudgetLine(
+                    id=group_id,
+                    name=group.get("name") or "",
+                    group_name=group.get("name") or "",
+                    group_type=group.get("type") or "",
+                    is_group=True,
+                    amounts=amounts,
+                )
+            )
+
+        return cls(
+            month=month,
+            income=BudgetAmounts.from_api(totals.get("totalIncome")),
+            expenses=BudgetAmounts.from_api(totals.get("totalExpenses")),
+            fixed_expenses=BudgetAmounts.from_api(totals.get("totalFixedExpenses")),
+            flexible_expenses=BudgetAmounts.from_api(
+                totals.get("totalFlexibleExpenses")
+            ),
+            non_monthly_expenses=BudgetAmounts.from_api(
+                totals.get("totalNonMonthlyExpenses")
+            ),
+            lines=lines,
+        )
+
+
+# ---------------------------------------------------------------------------
 # Top-level data container (mutable — built incrementally by coordinator)
 # ---------------------------------------------------------------------------
 
@@ -420,3 +559,4 @@ class MonarchData:
     credit_history: CreditHistory | None = None
     holdings: list[AccountHoldings] = field(default_factory=list)
     recurring: list[RecurringTransaction] = field(default_factory=list)
+    budgets: BudgetData | None = None
