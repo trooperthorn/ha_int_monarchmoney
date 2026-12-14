@@ -17,13 +17,13 @@ from ..const import (
     DOMAIN,
 )
 from ..update_coordinator import MonarchCoordinator
-from .category import MonarchMoneyCategorySensor
+from .aggregated_holding import MonarchAggregatedHoldingSensor
 from .cashflow import MonarchMoneyCashFlowSensor
+from .category import MonarchMoneyCategorySensor
 from .constants import ATTR_OTHER, SENSOR_TYPES_GROUP
 from .credit_score import MonarchCreditScoreSensor
 from .expense import MonarchMoneyExpenseSensor
 from .holding import MonarchHoldingSensor
-from .aggregated_holding import MonarchAggregatedHoldingSensor
 from .income import MonarchMoneyIncomeSensor
 from .net_worth import MonarchMoneyNetWorthSensor
 from .summary import MonarchMoneyTotalAssetsSensor, MonarchMoneyTotalLiabilitiesSensor

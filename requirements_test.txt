@@ -1,8 +1,10 @@
-# Test/dev dependencies (CI only).
+# Test and lint dependencies (CI and local development only).
 #
-# Runtime dependencies are NOT listed here - Home Assistant installs those
+# Runtime dependencies are NOT listed here. Home Assistant installs those
 # from the "requirements" field in custom_components/monarchmoney/manifest.json,
 # and CI installs them from the same manifest to avoid version drift.
-pytest==8.3.4
-pytest-asyncio==0.24.0
-pytest-homeassistant-custom-component==0.13.205
+#
+# pytest-homeassistant is released with Home Assistant core under the same
+# version number and pins that core, plus pytest and pytest-asyncio.
+pytest-homeassistant==2026.12.2
+ruff==0.17.7

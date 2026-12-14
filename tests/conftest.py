@@ -5,13 +5,11 @@ from __future__ import annotations
 from unittest.mock import AsyncMock, patch
 
 import pytest
-
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD, CONF_SCAN_INTERVAL
 
 from custom_components.monarchmoney.const import (
-    CONF_MFA_SECRET,
-    CONF_TOKEN,
     CONF_TIMEOUT,
+    CONF_TOKEN,
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_TIMEOUT,
 )

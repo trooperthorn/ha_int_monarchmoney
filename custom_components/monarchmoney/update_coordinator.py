@@ -2,9 +2,10 @@
 
 import asyncio
 import calendar as cal_module
-from datetime import date, timedelta
 import logging
 import time
+from datetime import date, timedelta
+from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
@@ -16,6 +17,7 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+
 from monarchmoney import MonarchMoney, RequireMFAException
 
 from .const import (
@@ -212,7 +214,7 @@ class MonarchCoordinator(DataUpdateCoordinator[MonarchData]):
             results = await asyncio.gather(
                 *optional_tasks.values(), return_exceptions=True
             )
-            for key, result in zip(keys, results):
+            for key, result in zip(keys, results, strict=True):
                 if isinstance(result, Exception):
                     _LOGGER.error("Failed to fetch %s: %s", key, result)
                 elif key == "credit_history":
@@ -250,7 +252,7 @@ class MonarchCoordinator(DataUpdateCoordinator[MonarchData]):
                     ),
                     return_exceptions=True,
                 )
-                for account, result in zip(brokerage_accounts, holdings_results):
+                for account, result in zip(brokerage_accounts, holdings_results, strict=True):
                     if isinstance(result, Exception):
                         _LOGGER.error(
                             "Failed to fetch holdings for %s: %s",

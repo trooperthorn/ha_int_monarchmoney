@@ -7,8 +7,8 @@ from typing import Any
 
 from homeassistant.core import callback
 
-from ..update_coordinator import MonarchCoordinator
 from ..const import DOMAIN
+from ..update_coordinator import MonarchCoordinator
 from .base import MonarchSensorEntity
 
 _LOGGER = logging.getLogger(__name__)
