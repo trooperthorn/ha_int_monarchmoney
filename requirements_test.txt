@@ -7,4 +7,6 @@
 # pytest-homeassistant is released with Home Assistant core under the same
 # version number and pins that core, plus pytest and pytest-asyncio.
 pytest-homeassistant==2026.12.2
+# habluetooth 10 removed recover_adapter, which the harness patches in every test.
+habluetooth==9.0.0
 ruff==0.17.7
