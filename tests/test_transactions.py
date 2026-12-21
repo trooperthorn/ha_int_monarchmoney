@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock
 import pytest
 from gql.transport.exceptions import TransportServerError
 from homeassistant.const import STATE_UNKNOWN
-from homeassistant.core import HomeAssistant
+from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
@@ -112,12 +112,13 @@ async def test_event_fires_only_for_new_large_transactions(
         _tx("5", -250.0, "Hardware Store"), _tx("4", 3000.0, "Employer"), _tx("3", -15.0)
     )
     seen: list[dict] = []
-    hass.bus.async_listen(
-        "state_changed",
-        lambda event: seen.append(dict(event.data["new_state"].attributes))
-        if event.data["entity_id"] == EVENT_ENTITY
-        else None,
-    )
+
+    @callback
+    def _record(event: Event[EventStateChangedData]) -> None:
+        if event.data["entity_id"] == EVENT_ENTITY:
+            seen.append(dict(event.data["new_state"].attributes))
+
+    hass.bus.async_listen("state_changed", _record)
     await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
 
